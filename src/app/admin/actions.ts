@@ -268,3 +268,59 @@ export async function resetPassword(fd: FormData) {
   await audit(me.userId, "reset_password", "user", id);
   redirect("/admin/users?saved=1");
 }
+
+/* ---------- Сторінки сайту ---------- */
+
+const RESERVED = new Set(["admin", "api", "_next", "favicon.ico", "robots.txt", "sitemap.xml"]);
+
+const PageSchema = z.object({
+  title: z.string().trim().min(1, "Вкажіть заголовок"),
+  slug: z.string().trim().regex(/^[a-z0-9-]+$/, "Адреса: латиниця, цифри, дефіс")
+    .refine((v) => !RESERVED.has(v), "Ця адреса зарезервована"),
+  menuTitle: z.string().trim().max(40).default(""),
+  summary: z.string().trim().max(300).default(""),
+  body: z.string().max(50000).default(""),
+  published: bool,
+  showInMenu: bool,
+  showInFooter: bool,
+  sort: int.default(0),
+});
+
+export type PageFormState = { error?: string; values?: Record<string, string> };
+
+/** Повертає помилку разом із введеним текстом, щоб довгий текст сторінки не губився. */
+export async function savePage(_prev: PageFormState, fd: FormData): Promise<PageFormState> {
+  const me = await requireUser(["admin"]);
+  const id = String(fd.get("id") ?? "new");
+  const values = Object.fromEntries([...fd.entries()].map(([k, v]) => [k, String(v)]));
+  const p = PageSchema.safeParse(values);
+  if (!p.success) return { error: p.error.issues[0].message, values };
+  const v = { ...p.data, updatedAt: new Date() };
+  const db = await getDb();
+  let newId = id;
+  try {
+    if (id === "new") {
+      const [r] = await db.insert(s.pages).values(v).returning({ id: s.pages.id });
+      newId = String(r.id);
+      await audit(me.userId, "create", "page", r.id, { slug: v.slug });
+    } else {
+      await db.update(s.pages).set(v).where(eq(s.pages.id, Number(id)));
+      await audit(me.userId, "update", "page", id, { slug: v.slug });
+    }
+  } catch (e) {
+    if (String(e).includes("unique")) return { error: "Сторінка з такою адресою вже існує", values };
+    throw e;
+  }
+  refreshSite();
+  redirect(`/admin/pages/${newId}?saved=1`);
+}
+
+export async function deletePage(fd: FormData) {
+  const me = await requireUser(["admin"]);
+  const id = Number(fd.get("id"));
+  const db = await getDb();
+  await db.delete(s.pages).where(eq(s.pages.id, id));
+  await audit(me.userId, "delete", "page", id);
+  refreshSite();
+  redirect("/admin/pages");
+}

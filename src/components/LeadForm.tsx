@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useActionState } from "react";
 import { submitLead, type LeadState } from "@/app/actions/lead";
 
@@ -38,7 +39,7 @@ export default function LeadForm({ packages, defaultPackageId }: { packages: Pkg
         <textarea name="note" defaultValue={v.note} placeholder="Наприклад: гіпертонія, живе сама на 5 поверсі, забуває про таблетки" /></label>
       <label className="sr" aria-hidden="true">Не заповнюйте<input name="website" tabIndex={-1} autoComplete="off" /></label>
       <label className="chk w"><input type="checkbox" name="consent" defaultChecked={v.consent === "on"} />
-        <span>Погоджуюсь на <a href="/privacy">обробку персональних даних</a> для зв&apos;язку щодо заявки</span></label>
+        <span>Погоджуюсь на <Link href="/privacy" target="_blank">обробку персональних даних</Link> для зв&apos;язку щодо заявки</span></label>
       {e.consent && <span className="err w">{e.consent}</span>}
       <button className="btn blue w" type="submit" disabled={pending}>{pending ? "Надсилаємо…" : "Надіслати заявку"}</button>
     </form>

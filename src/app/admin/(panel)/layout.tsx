@@ -20,6 +20,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     ...(isAdmin ? [
       { href: "/admin/packages", label: "Пакети" },
       { href: "/admin/services", label: "Дод. послуги" },
+      { href: "/admin/pages", label: "Сторінки" },
       { href: "/admin/faq", label: "FAQ" },
       { href: "/admin/settings", label: "Налаштування сайту" },
       { href: "/admin/users", label: "Користувачі" },

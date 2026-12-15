@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { getDb, schema as s } from "@/db";
 
 export type Settings = Record<string, string>;
@@ -23,4 +23,16 @@ export async function getActiveServices() {
 export async function getActiveFaq() {
   const db = await getDb();
   return db.select().from(s.faq).where(eq(s.faq.active, true)).orderBy(asc(s.faq.sort), asc(s.faq.id));
+}
+
+export async function getPublishedPages() {
+  const db = await getDb();
+  return db.select({ slug: s.pages.slug, title: s.pages.title, menuTitle: s.pages.menuTitle, showInMenu: s.pages.showInMenu, showInFooter: s.pages.showInFooter })
+    .from(s.pages).where(eq(s.pages.published, true)).orderBy(asc(s.pages.sort), asc(s.pages.id));
+}
+
+export async function getPage(slug: string) {
+  const db = await getDb();
+  const [p] = await db.select().from(s.pages).where(and(eq(s.pages.slug, slug), eq(s.pages.published, true)));
+  return p;
 }
