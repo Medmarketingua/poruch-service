@@ -28,13 +28,17 @@ npm install
 npm run dev
 ```
 
-Без `DATABASE_URL` використовується вбудований PostgreSQL (PGlite) у теці `.data/`, міграції та стартові дані застосовуються автоматично.
+Без `NETLIFY_DB_URL` / `DATABASE_URL` використовується вбудований PostgreSQL (PGlite) у теці `.data/`, міграції та стартові дані застосовуються автоматично.
 Вхід в адмінку локально: `admin@poruch.local` / `poruch-admin` (лише для розробки).
 
-## Продакшен
+## Продакшен (Netlify)
 
-1. Створити базу PostgreSQL (Supabase, Neon або Netlify DB) і задати змінні з `.env.example`.
-2. `npm run db:migrate` — міграції + стартові дані + перший адміністратор з `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
-3. `npm run build && npm start` або деплой на Netlify / Vercel.
+База — Netlify Database (PostgreSQL), підключається автоматично через пакет `@netlify/database`.
+Міграції лежать у `netlify/database/migrations/` і застосовуються Netlify під час кожного деплою.
+Стартові дані (пакети, послуги, FAQ, налаштування, перший адміністратор) додаються застосунком при першому запуску на порожній базі.
 
-Зміна схеми бази: правка `src/db/schema.ts` → `npm run db:generate` → `npm run db:migrate`.
+Змінні середовища в Netlify: `SESSION_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, за бажанням `TELEGRAM_*` і `PUBLIC_URL` (див. `.env.example`).
+
+Зміна схеми: правка `src/db/schema.ts` → `npm run db:generate` → закомітити нову міграцію → деплой. Застосовані міграції не редагувати.
+
+Інший хостинг: задати `DATABASE_URL` і виконати `npm run db:migrate`.
