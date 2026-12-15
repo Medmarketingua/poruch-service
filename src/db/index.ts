@@ -10,17 +10,21 @@ export type Db = PostgresJsDatabase<typeof schema>;
 const g = globalThis as unknown as { __poruchDb?: Promise<Db> };
 
 /**
- * DATABASE_URL задано → справжній PostgreSQL (Supabase / Neon / Netlify DB).
+ * NETLIFY_DB_URL / DATABASE_URL задано → справжній PostgreSQL. Міграції на Netlify
+ * застосовує сам Netlify під час деплою (netlify/database/migrations), тут лише стартові дані.
  * Не задано → вбудований PGlite у .data/ для локальної розробки,
  * міграції й демо-дані застосовуються автоматично.
  */
 async function connect(): Promise<Db> {
-  const url = process.env.DATABASE_URL;
+  // NETLIFY_DB_URL задає Netlify Database; DATABASE_URL — будь-який інший PostgreSQL.
+  const url = process.env.NETLIFY_DB_URL || process.env.DATABASE_URL;
   if (url) {
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const postgres = (await import("postgres")).default;
     const client = postgres(url, { max: 5, prepare: false });
-    return drizzle(client, { schema });
+    const db = drizzle({ client, schema }) as unknown as Db;
+    await seed(db);
+    return db;
   }
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
@@ -28,8 +32,8 @@ async function connect(): Promise<Db> {
   const dir = process.env.PGLITE_DIR ?? path.join(process.cwd(), ".data", "pglite");
   fs.mkdirSync(path.dirname(dir), { recursive: true });
   const client = new PGlite(dir);
-  const db = drizzle(client, { schema });
-  await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+  const db = drizzle({ client, schema });
+  await migrate(db, { migrationsFolder: path.join(process.cwd(), "netlify", "database", "migrations") });
   await seed(db as unknown as Db);
   return db as unknown as Db;
 }
