@@ -96,7 +96,11 @@ export async function seed(db: AnyDb) {
   if (u === 0) {
     const email = process.env.ADMIN_EMAIL ?? "admin@poruch.local";
     const password = process.env.ADMIN_PASSWORD ?? (process.env.NODE_ENV === "production" ? "" : "poruch-admin");
-    if (!password) throw new Error("ADMIN_PASSWORD is required to create the first admin in production");
+    if (!password) {
+      // Сайт має працювати й без адміністратора: лише попереджаємо в логах.
+      console.error("ADMIN_PASSWORD is not set: the first admin was not created");
+      return;
+    }
     await db.insert(s.users).values({
       email: email.toLowerCase(), name: "Адміністратор", role: "admin",
       passwordHash: await bcrypt.hash(password, 10),
