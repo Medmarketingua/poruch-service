@@ -1,0 +1,41 @@
+import "../admin.css";
+import { eq, sql } from "drizzle-orm";
+import { getDb, schema as s } from "@/db";
+import { requireUser } from "@/lib/auth";
+import { ROLES } from "@/lib/format";
+import Nav from "@/components/admin/Nav";
+import { logout } from "../actions";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Адмін-панель — Поруч", robots: { index: false } };
+
+export default async function PanelLayout({ children }: { children: React.ReactNode }) {
+  const me = await requireUser(["admin", "doctor", "nurse"]);
+  const db = await getDb();
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(s.leads).where(eq(s.leads.status, "new"));
+  const isAdmin = me.role === "admin";
+  const items = [
+    { href: "/admin", label: "Огляд" },
+    ...(me.role !== "nurse" ? [{ href: "/admin/leads", label: "Заявки", badge: n }] : []),
+    ...(isAdmin ? [
+      { href: "/admin/packages", label: "Пакети" },
+      { href: "/admin/services", label: "Дод. послуги" },
+      { href: "/admin/faq", label: "FAQ" },
+      { href: "/admin/settings", label: "Налаштування сайту" },
+      { href: "/admin/users", label: "Користувачі" },
+    ] : []),
+  ];
+  return (
+    <div className="adm">
+      <aside>
+        <div className="brand">Поруч · адмін</div>
+        <Nav items={items} />
+        <a href="/" target="_blank">Відкрити сайт ↗</a>
+        <div className="me">{me.name} · {ROLES[me.role]}
+          <form action={logout}><button>Вийти</button></form>
+        </div>
+      </aside>
+      <main>{children}</main>
+    </div>
+  );
+}
