@@ -29,7 +29,8 @@ export async function login(_prev: { error?: string; email?: string }, fd: FormD
   attempts.delete(email);
   await createSession({ userId: u.id, name: u.name, role: u.role });
   await audit(u.id, "login", "user", u.id);
-  redirect("/admin");
+  // Медсестра працює з телефона: одразу на мобільний екран візитів.
+  redirect(u.role === "nurse" ? "/admin/m" : "/admin");
 }
 
 export async function logout() {
