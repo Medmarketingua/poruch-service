@@ -17,6 +17,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const items = [
     { href: "/admin", label: "Огляд" },
     ...(me.role !== "nurse" ? [{ href: "/admin/leads", label: "Заявки", badge: n }] : []),
+    { href: "/admin/patients", label: me.role === "nurse" ? "Мої пацієнти" : "Пацієнти" },
     ...(isAdmin ? [
       { href: "/admin/packages", label: "Пакети" },
       { href: "/admin/services", label: "Дод. послуги" },

@@ -20,7 +20,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <Flash searchParams={searchParams} />
       <div className="bar"><h1>Огляд</h1></div>
       {me.role === "nurse" ? (
-        <div className="card">Розділи для медсестри (маршрут дня, візити, звіти) з&apos;являться на наступному етапі.</div>
+        <div className="card">Ваші пацієнти й звіти про візити — у розділі <Link href="/admin/patients">«Мої пацієнти»</Link>.</div>
       ) : (
         <div className="stats">
           <Link className="card" href="/admin/leads?status=new" style={{ textDecoration: "none" }}>Нові заявки<strong>{count("new")}</strong></Link>

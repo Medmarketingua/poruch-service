@@ -1,5 +1,5 @@
 import {
-  pgTable, serial, text, integer, boolean, timestamp, jsonb, pgEnum, index,
+  pgTable, serial, text, integer, boolean, timestamp, jsonb, pgEnum, index, real, primaryKey,
 } from "drizzle-orm/pg-core";
 
 export const roleEnum = pgEnum("role", ["admin", "doctor", "nurse"]);
@@ -113,3 +113,79 @@ export const pages = pgTable("pages", {
 });
 
 export type Page = typeof pages.$inferSelect;
+
+/* ---------- Кабінет родича ---------- */
+
+export const patientStatusEnum = pgEnum("patient_status", ["onboarding", "active", "paused", "ended"]);
+export const visitStatusEnum = pgEnum("visit_status", ["ok", "attention", "alert"]);
+
+/** Пацієнт служби. */
+export const patients = pgTable("patients", {
+  id: serial("id").primaryKey(),
+  fullName: text("full_name").notNull(),
+  birthYear: integer("birth_year"),
+  address: text("address").notNull().default(""),
+  area: text("area").notNull().default(""),
+  phone: text("phone").notNull().default(""),
+  packageId: integer("package_id").references(() => packages.id, { onDelete: "set null" }),
+  nurseId: integer("nurse_id").references(() => users.id, { onDelete: "set null" }),
+  doctorId: integer("doctor_id").references(() => users.id, { onDelete: "set null" }),
+  leadId: integer("lead_id").references(() => leads.id, { onDelete: "set null" }),
+  status: patientStatusEnum("status").notNull().default("onboarding"),
+  diagnoses: text("diagnoses").notNull().default(""),
+  medications: text("medications").notNull().default(""),
+  carePlan: text("care_plan").notNull().default(""),
+  bpTarget: text("bp_target").notNull().default(""),
+  internalNote: text("internal_note").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Обліковий запис родича (окремо від працівників). */
+export const relatives = pgTable("relatives", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  name: text("name").notNull(),
+  phone: text("phone").notNull().default(""),
+  country: text("country").notNull().default(""),
+  passwordHash: text("password_hash").notNull(),
+  active: boolean("active").notNull().default(true),
+  lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const patientRelatives = pgTable("patient_relatives", {
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  relativeId: integer("relative_id").notNull().references(() => relatives.id, { onDelete: "cascade" }),
+  relation: text("relation").notNull().default(""),
+}, (t) => [primaryKey({ columns: [t.patientId, t.relativeId] })]);
+
+/** Візит медсестри / лікаря зі звітом для родини. */
+export const visits = pgTable("visits", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  staffId: integer("staff_id").references(() => users.id, { onDelete: "set null" }),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  endedAt: timestamp("ended_at", { withTimezone: true }),
+  status: visitStatusEnum("status").notNull().default("ok"),
+  bpSys: integer("bp_sys"),
+  bpDia: integer("bp_dia"),
+  pulse: integer("pulse"),
+  glucose: real("glucose"),
+  spo2: integer("spo2"),
+  temperature: real("temperature"),
+  weight: real("weight"),
+  done: text("done").notNull().default(""),
+  wellbeing: text("wellbeing").notNull().default(""),
+  medsNote: text("meds_note").notNull().default(""),
+  familyAction: text("family_action").notNull().default(""),
+  nextVisitAt: timestamp("next_visit_at", { withTimezone: true }),
+  doctorComment: text("doctor_comment").notNull().default(""),
+  doctorReviewedAt: timestamp("doctor_reviewed_at", { withTimezone: true }),
+  published: boolean("published").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("visits_patient_idx").on(t.patientId, t.startedAt)]);
+
+export type Patient = typeof patients.$inferSelect;
+export type Relative = typeof relatives.$inferSelect;
+export type Visit = typeof visits.$inferSelect;
