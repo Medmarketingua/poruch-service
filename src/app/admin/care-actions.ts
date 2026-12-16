@@ -34,6 +34,8 @@ const PatientSchema = z.object({
   packageId: optInt, nurseId: optInt, doctorId: optInt, leadId: optInt,
   status: z.enum(["onboarding", "active", "paused", "ended"]),
   diagnoses: txt(), medications: txt(), carePlan: txt(), bpTarget: txt(50), internalNote: txt(),
+  monthlyFee: optInt.refine((v) => v == null || (v >= 0 && v <= 1_000_000), "Невірна сума"),
+  paidUntil: z.string().default("").transform((v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T21:59:59Z`) : null)),
 });
 
 export async function savePatient(fd: FormData) {

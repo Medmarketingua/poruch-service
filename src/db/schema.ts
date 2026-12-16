@@ -140,6 +140,10 @@ export const patients = pgTable("patients", {
   medications: text("medications").notNull().default(""),
   carePlan: text("care_plan").notNull().default(""),
   bpTarget: text("bp_target").notNull().default(""),
+  /** Узгоджена щомісячна плата, грн (пакет має діапазон, точну суму фіксує адміністратор). */
+  monthlyFee: integer("monthly_fee"),
+  /** До якої дати оплачено обслуговування. */
+  paidUntil: timestamp("paid_until", { withTimezone: true }),
   internalNote: text("internal_note").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -213,3 +217,37 @@ export const messages = pgTable("messages", {
 }, (t) => [index("messages_patient_idx").on(t.patientId, t.createdAt)]);
 
 export type Message = typeof messages.$inferSelect;
+
+/** Замовлення в LiqPay: щомісячна підписка або разова оплата місяця. */
+export const orders = pgTable("orders", {
+  id: serial("id").primaryKey(),
+  orderId: text("order_id").notNull().unique(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  relativeId: integer("relative_id").references(() => relatives.id, { onDelete: "set null" }),
+  kind: text("kind", { enum: ["subscription", "month"] }).notNull(),
+  amount: integer("amount").notNull(),
+  currency: text("currency").notNull().default("UAH"),
+  description: text("description").notNull(),
+  /** created → success / subscribed → unsubscribed, або failure / error / reversed */
+  status: text("status").notNull().default("created"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("orders_patient_idx").on(t.patientId)]);
+
+/** Кожен фактичний платіж (включно з регулярними списаннями підписки). */
+export const payments = pgTable("payments", {
+  id: serial("id").primaryKey(),
+  liqpayPaymentId: text("liqpay_payment_id").notNull().unique(),
+  orderId: text("order_id").notNull(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  amount: real("amount").notNull(),
+  currency: text("currency").notNull(),
+  status: text("status").notNull(),
+  action: text("action").notNull().default(""),
+  sandbox: boolean("sandbox").notNull().default(false),
+  raw: jsonb("raw"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("payments_patient_idx").on(t.patientId, t.createdAt)]);
+
+export type Order = typeof orders.$inferSelect;
+export type Payment = typeof payments.$inferSelect;

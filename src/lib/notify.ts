@@ -76,3 +76,9 @@ export async function notifyFamilyMessage(patientId: number) {
   if (staff.length) for (const u of staff) await sendTg(u.chatId, text, link);
   else await sendTg(process.env.TELEGRAM_CHAT_ID, text, link);
 }
+
+/** Оплату зараховано → родичам. */
+export async function notifyPaymentReceived(patientId: number, amount: number, until: Date) {
+  const rels = await relativesOf(patientId);
+  for (const r of rels) await sendTg(r.chatId, `Оплату ${amount} грн отримано. Обслуговування оплачено до ${dayLong(until)}. Дякуємо!`);
+}

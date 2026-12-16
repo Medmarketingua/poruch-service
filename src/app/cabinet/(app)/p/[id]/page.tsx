@@ -40,6 +40,9 @@ export default async function PatientOverview({ params }: { params: Promise<{ id
       <Link className="chatlink" href={`/cabinet/p/${id}/chat`}>
         Написати медсестрі та лікарю{unread ? <span className="badge">{unread} нов.</span> : null}
       </Link>
+      <Link className="chatlink pay" href={`/cabinet/p/${id}/pay`}>
+        Оплата{p.paidUntil && p.paidUntil > new Date() ? <span className="ok">оплачено до {dayLong(p.paidUntil)}</span> : p.monthlyFee ? <span className="badge">потрібна оплата</span> : null}
+      </Link>
 
       {last ? (
         <div className={`banner ${last.status}`}>

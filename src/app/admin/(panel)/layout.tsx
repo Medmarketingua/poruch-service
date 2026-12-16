@@ -24,6 +24,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     { href: "/admin/telegram", label: "Telegram" },
     { href: "/admin/m", label: "📱 Мобільна форма" },
     ...(isAdmin ? [
+      { href: "/admin/payments", label: "Оплати" },
       { href: "/admin/packages", label: "Пакети" },
       { href: "/admin/services", label: "Дод. послуги" },
       { href: "/admin/pages", label: "Сторінки" },
