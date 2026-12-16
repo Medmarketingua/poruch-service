@@ -96,3 +96,20 @@ export type Service = typeof services.$inferSelect;
 export type Lead = typeof leads.$inferSelect;
 export type FaqItem = typeof faq.$inferSelect;
 export type User = typeof users.$inferSelect;
+
+/** Окремі сторінки сайту (Про службу, Контакти, Умови...). Текст у Markdown, редагується в адмінці. */
+export const pages = pgTable("pages", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  title: text("title").notNull(),
+  menuTitle: text("menu_title").notNull().default(""),
+  summary: text("summary").notNull().default(""),
+  body: text("body").notNull().default(""),
+  published: boolean("published").notNull().default(true),
+  showInMenu: boolean("show_in_menu").notNull().default(false),
+  showInFooter: boolean("show_in_footer").notNull().default(true),
+  sort: integer("sort").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type Page = typeof pages.$inferSelect;

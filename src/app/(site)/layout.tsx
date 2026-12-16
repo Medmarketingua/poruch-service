@@ -1,6 +1,6 @@
 import "../site.css";
 import Link from "next/link";
-import { getSettings } from "@/lib/data";
+import { getPublishedPages, getSettings } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,9 @@ function Logo() {
 }
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const st = await getSettings();
+  const [st, pages] = await Promise.all([getSettings(), getPublishedPages()]);
+  const menu = pages.filter((p) => p.showInMenu);
+  const footer = pages.filter((p) => p.showInFooter);
   return (
     <>
       <header className="site"><div className="in">
@@ -26,12 +28,14 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           <Link href="/#services">Послуги</Link>
           <Link href="/#team">Лікар і центр</Link>
           <Link href="/#faq">FAQ</Link>
+          {menu.map((p) => <Link key={p.slug} href={`/${p.slug}`}>{p.menuTitle || p.title}</Link>)}
         </nav>
         <Link className="btn" href="/#order">Залишити заявку</Link>
       </div></header>
       <main>{children}</main>
       <footer className="band site"><div className="in">
-        <div><b>{st.brand} — медичний патронаж</b><br />Патронажна служба КНП «ЦПМСД №2 Дарницького району м. Києва»<br /><Link href="/privacy">Політика конфіденційності</Link></div>
+        <div><b>{st.brand} — медичний патронаж</b><br />Патронажна служба КНП «ЦПМСД №2 Дарницького району м. Києва»
+          {footer.length > 0 && <ul>{footer.map((p) => <li key={p.slug}><Link href={`/${p.slug}`}>{p.title}</Link></li>)}</ul>}</div>
         <div><b>Контакти</b><br />{st.phone}<br />Telegram / Viber: {st.messenger}<br />{st.email}</div>
         <div><b>Адреса</b><br />{st.address}<br />{st.license}</div>
       </div></footer>
