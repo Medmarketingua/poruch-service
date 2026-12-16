@@ -189,3 +189,17 @@ export const visits = pgTable("visits", {
 export type Patient = typeof patients.$inferSelect;
 export type Relative = typeof relatives.$inferSelect;
 export type Visit = typeof visits.$inferSelect;
+
+/** Чат родини зі службою щодо конкретного пацієнта. */
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  relativeId: integer("relative_id").references(() => relatives.id, { onDelete: "set null" }),
+  staffId: integer("staff_id").references(() => users.id, { onDelete: "set null" }),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  readByStaffAt: timestamp("read_by_staff_at", { withTimezone: true }),
+  readByFamilyAt: timestamp("read_by_family_at", { withTimezone: true }),
+}, (t) => [index("messages_patient_idx").on(t.patientId, t.createdAt)]);
+
+export type Message = typeof messages.$inferSelect;

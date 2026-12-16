@@ -6,6 +6,7 @@ import { getDb, schema as s } from "@/db";
 import { canSeePatient, requireRelative } from "@/lib/family-auth";
 import { dateTime, dayLong, time, VISIT_STATUSES } from "@/lib/format";
 import BpChart from "@/components/BpChart";
+import { familyUnread } from "@/lib/chat";
 
 function diff(cur?: number | null, prev?: number | null, unit = "") {
   if (cur == null || prev == null || cur === prev) return null;
@@ -30,11 +31,15 @@ export default async function PatientOverview({ params }: { params: Promise<{ id
   const bp = visits.filter((v) => v.bpSys && v.bpDia).slice(0, 12).reverse().map((v) => ({ at: v.startedAt, sys: v.bpSys!, dia: v.bpDia! }));
   const tm = /(\d{2,3})\s*\/\s*(\d{2,3})/.exec(p.bpTarget);
   const target = tm ? { sys: +tm[1], dia: +tm[2] } : null;
+  const unread = (await familyUnread([id])).get(id) ?? 0;
   const next = last?.nextVisitAt && last.nextVisitAt > new Date() ? last.nextVisitAt : null;
   return (
     <>
       <h1>{p.fullName}</h1>
       <p className="sub">{[row.pkg && `Пакет «${row.pkg}»`, p.area].filter(Boolean).join(" · ")}</p>
+      <Link className="chatlink" href={`/cabinet/p/${id}/chat`}>
+        Написати медсестрі та лікарю{unread ? <span className="badge">{unread} нов.</span> : null}
+      </Link>
 
       {last ? (
         <div className={`banner ${last.status}`}>
