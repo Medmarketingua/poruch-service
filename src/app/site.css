@@ -111,3 +111,7 @@ footer.site b{color:#fff}
 .contact-card a{font-weight:700;text-decoration:none;color:var(--blue)}
 @media(max-width:600px){.contact-card{grid-template-columns:minmax(0,1fr)}}
 footer.site ul{list-style:none;padding:0;margin:6px 0 0}footer.site li{margin:2px 0}
+
+.cab-link{font-weight:700;text-decoration:none;color:var(--blue);white-space:nowrap}
+@media(max-width:1100px){.cab-link{margin-left:auto}header.site .btn{margin-left:0}}
+@media(max-width:520px){.cab-link{display:none}}

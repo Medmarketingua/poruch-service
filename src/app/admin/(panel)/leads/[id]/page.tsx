@@ -19,7 +19,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   return (
     <>
       <Flash searchParams={searchParams} />
-      <div className="bar"><h1>Заявка #{l.id}</h1><Link className="btn ghost sm" href="/admin/leads">← До списку</Link></div>
+      <div className="bar"><h1>Заявка #{l.id}</h1><div className="inline"><Link className="btn blue sm" href={`/admin/patients/new?lead=${l.id}`}>Створити пацієнта</Link><Link className="btn ghost sm" href="/admin/leads">← До списку</Link></div></div>
       <div className="card">
         <dl className="kv">
           <dt>Отримано</dt><dd>{dateTime(l.createdAt)}</dd>

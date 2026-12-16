@@ -9,7 +9,7 @@ const MAX_AGE = 60 * 60 * 12; // 12 годин
 export type Role = "admin" | "doctor" | "nurse";
 export type Session = { userId: number; name: string; role: Role };
 
-function secret() {
+export function secret() {
   const s = process.env.SESSION_SECRET;
   if (!s) {
     if (process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET is not set");

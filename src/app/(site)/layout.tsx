@@ -30,6 +30,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           <Link href="/#faq">FAQ</Link>
           {menu.map((p) => <Link key={p.slug} href={`/${p.slug}`}>{p.menuTitle || p.title}</Link>)}
         </nav>
+        <Link className="cab-link" href="/cabinet">Кабінет родини</Link>
         <Link className="btn" href="/#order">Залишити заявку</Link>
       </div></header>
       <main>{children}</main>
