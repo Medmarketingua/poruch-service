@@ -1,5 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { notifyFamilyMessage, notifyStaffMessage } from "@/lib/notify";
 import { getDb, schema as s } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { canSeePatient, requireRelative } from "@/lib/family-auth";
@@ -28,6 +30,7 @@ export async function sendFamilyMessage(prev: ChatState, fd: FormData): Promise<
   const db = await getDb();
   await db.insert(s.messages).values({ patientId, relativeId: me.relativeId, body });
   revalidatePath(`/cabinet/p/${patientId}/chat`);
+  after(() => notifyFamilyMessage(patientId));
   return { sent: (prev.sent ?? 0) + 1 };
 }
 
@@ -44,5 +47,6 @@ export async function sendStaffMessage(prev: ChatState, fd: FormData): Promise<C
   await markRead(patientId, "staff");
   await db.insert(s.messages).values({ patientId, staffId: me.userId, body });
   revalidatePath(`/admin/patients/${patientId}/chat`);
+  after(() => notifyStaffMessage(patientId, me.name, me.role));
   return { sent: (prev.sent ?? 0) + 1 };
 }

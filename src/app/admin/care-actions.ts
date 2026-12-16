@@ -2,6 +2,8 @@
 import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { notifyDoctorComment, notifyVisitPublished } from "@/lib/notify";
 import { z } from "zod";
 import { getDb, schema as s } from "@/db";
 import { requireUser, type Session } from "@/lib/auth";
@@ -148,6 +150,7 @@ export async function saveVisit(fd: FormData) {
     await db.update(s.visits).set(v).where(eq(s.visits.id, vid));
     await audit(me.userId, "update", "visit", vid, { status: v.status });
   }
+  if (v.published) after(() => notifyVisitPublished(vid));
   redirect(`/admin/visits/${vid}?saved=1`);
 }
 
@@ -158,5 +161,6 @@ export async function reviewVisit(fd: FormData) {
   const db = await getDb();
   await db.update(s.visits).set({ doctorComment: comment, doctorReviewedAt: new Date() }).where(eq(s.visits.id, id));
   await audit(me.userId, "review", "visit", id);
+  if (comment) after(() => notifyDoctorComment(id));
   redirect(`/admin/visits/${id}?saved=1`);
 }
