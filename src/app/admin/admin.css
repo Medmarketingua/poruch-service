@@ -44,3 +44,4 @@ fieldset.vit-in legend{font-size:14px;font-weight:700;padding:0 6px}
 @media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
 .inline{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .inline input{min-height:38px;width:auto;flex:1}
+.t .badge{background:var(--sun);color:#14213d;border-radius:99px;font-size:12px;padding:1px 8px;font-weight:700}

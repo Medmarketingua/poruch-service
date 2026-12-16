@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, schema as s } from "@/db";
 import { requireUser } from "@/lib/auth";
@@ -25,6 +25,8 @@ export default async function PatientCard({ params, searchParams }: { params: Pr
     .innerJoin(s.relatives, eq(s.relatives.id, s.patientRelatives.relativeId)).where(eq(s.patientRelatives.patientId, id));
   const visits = await db.select({ v: s.visits, who: s.users.name }).from(s.visits)
     .leftJoin(s.users, eq(s.users.id, s.visits.staffId)).where(eq(s.visits.patientId, id)).orderBy(desc(s.visits.startedAt)).limit(100);
+  const [{ unread }] = await db.select({ unread: sql<number>`count(*)::int` }).from(s.messages)
+    .where(and(eq(s.messages.patientId, id), isNull(s.messages.staffId), isNull(s.messages.readByStaffAt)));
   const isAdmin = me.role === "admin";
   return (
     <>
@@ -33,6 +35,7 @@ export default async function PatientCard({ params, searchParams }: { params: Pr
         <h1>{p.fullName} <span className={`st ${p.status}`}>{PATIENT_STATUSES[p.status]}</span></h1>
         <div className="inline">
           <Link className="btn blue sm" href={`/admin/patients/${id}/visits/new`}>+ Звіт про візит</Link>
+          <Link className="btn ghost sm" href={`/admin/patients/${id}/chat`}>Чат з родиною{unread ? ` (${unread})` : ""}</Link>
           {me.role !== "nurse" && <Link className="btn ghost sm" href={`/admin/patients/${id}/edit`}>Редагувати</Link>}
         </div>
       </div>
