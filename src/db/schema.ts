@@ -77,6 +77,10 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   role: roleEnum("role").notNull().default("admin"),
   active: boolean("active").notNull().default(true),
+  /** Telegram-чат для робочих сповіщень (повідомлення родин). */
+  tgChatId: text("tg_chat_id"),
+  tgCode: text("tg_code").unique(),
+  tgCodeAt: timestamp("tg_code_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -151,6 +155,10 @@ export const relatives = pgTable("relatives", {
   passwordHash: text("password_hash").notNull(),
   active: boolean("active").notNull().default(true),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  /** Telegram-чат для сповіщень про звіти й відповіді служби. */
+  tgChatId: text("tg_chat_id"),
+  tgCode: text("tg_code").unique(),
+  tgCodeAt: timestamp("tg_code_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -183,6 +191,8 @@ export const visits = pgTable("visits", {
   doctorComment: text("doctor_comment").notNull().default(""),
   doctorReviewedAt: timestamp("doctor_reviewed_at", { withTimezone: true }),
   published: boolean("published").notNull().default(true),
+  /** Коли родичам надіслано сповіщення про звіт (щоб не дублювати). */
+  notifiedAt: timestamp("notified_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("visits_patient_idx").on(t.patientId, t.startedAt)]);
 

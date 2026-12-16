@@ -15,6 +15,7 @@ export default async function CabinetLayout({ children }: { children: React.Reac
         <Link className="brand" href="/cabinet">Поруч · кабінет родини</Link>
         <nav>
           {pts.length > 1 && pts.map(({ p }) => <Link key={p.id} href={`/cabinet/p/${p.id}`}>{p.fullName.split(" ").slice(0, 2).join(" ")}</Link>)}
+          <Link href="/cabinet/notifications">Сповіщення</Link>
           <span style={{ color: "#dbe6ff", fontSize: 14 }}>{me.name}</span>
           <form action={familyLogout}><button>Вийти</button></form>
         </nav>
