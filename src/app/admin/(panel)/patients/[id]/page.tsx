@@ -4,7 +4,7 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, schema as s } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { dateTime, PATIENT_STATUSES, VISIT_STATUSES } from "@/lib/format";
+import { dateTime, dayLong, PATIENT_STATUSES, VISIT_STATUSES } from "@/lib/format";
 import Flash from "@/components/admin/Flash";
 import { assertPatientAccess, linkRelative, unlinkRelative, updateRelativeAccess } from "@/app/admin/care-actions";
 
@@ -45,6 +45,7 @@ export default async function PatientCard({ params, searchParams }: { params: Pr
           <dt>Адреса</dt><dd>{[p.address, p.area].filter(Boolean).join(", ") || "—"}</dd>
           <dt>Телефон</dt><dd>{p.phone || "—"}</dd>
           <dt>Пакет</dt><dd>{row.pkg ?? "—"}</dd>
+          {me.role !== "nurse" && <><dt>Оплата</dt><dd>{p.monthlyFee ? `${p.monthlyFee} грн/міс` : "сума не задана"} · {p.paidUntil ? `${p.paidUntil > new Date() ? "оплачено до" : "закінчилась"} ${dayLong(p.paidUntil)}` : "оплат не було"}</dd></>}
           <dt>Медсестра</dt><dd>{row.nurse ?? "не призначено"}</dd>
           <dt>Лікар</dt><dd>{row.doctor ?? "не призначено"}</dd>
           <dt>Цільовий тиск</dt><dd>{p.bpTarget || "—"}</dd>

@@ -34,6 +34,8 @@ const PatientSchema = z.object({
   packageId: optInt, nurseId: optInt, doctorId: optInt, leadId: optInt,
   status: z.enum(["onboarding", "active", "paused", "ended"]),
   diagnoses: txt(), medications: txt(), carePlan: txt(), bpTarget: txt(50), internalNote: txt(),
+  monthlyFee: optInt.refine((v) => v == null || (v >= 0 && v <= 1_000_000), "Невірна сума"),
+  paidUntil: z.string().default("").transform((v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T21:59:59Z`) : null)),
 });
 
 export async function savePatient(fd: FormData) {
@@ -152,6 +154,30 @@ export async function saveVisit(fd: FormData) {
   }
   if (v.published) after(() => notifyVisitPublished(vid));
   redirect(`/admin/visits/${vid}?saved=1`);
+}
+
+/** Звіт із мобільної форми: час початку з телефона, кінець — момент надсилання. Повертає результат, без редиректу. */
+const MobileVisitSchema = VisitSchema.extend({
+  startedAt: z.coerce.date(),
+  endedAt: z.coerce.date().optional(),
+  nextVisitAt: z.string().default("").transform((v) => kyivInputToDate(v)),
+  published: z.boolean().default(true),
+});
+
+export type MobileVisitResult = { ok?: true; id?: number; error?: string };
+
+export async function saveMobileVisit(data: Record<string, unknown>): Promise<MobileVisitResult> {
+  const me = await requireUser(["admin", "doctor", "nurse"]);
+  const p = MobileVisitSchema.safeParse(data);
+  if (!p.success) return { error: p.error.issues[0].message };
+  const v = { ...p.data, endedAt: p.data.endedAt ?? new Date() };
+  if (v.startedAt > v.endedAt || v.endedAt.getTime() - v.startedAt.getTime() > 24 * 3600_000) return { error: "Перевірте час початку візиту" };
+  await assertPatientAccess(me, v.patientId);
+  const db = await getDb();
+  const [r] = await db.insert(s.visits).values({ ...v, staffId: me.userId }).returning({ id: s.visits.id });
+  await audit(me.userId, "create", "visit", r.id, { patientId: v.patientId, status: v.status, via: "mobile" });
+  if (v.published) after(() => notifyVisitPublished(r.id));
+  return { ok: true, id: r.id };
 }
 
 export async function reviewVisit(fd: FormData) {

@@ -23,6 +23,8 @@ export default function PatientForm({ id, p, packages, nurses, doctors }: { id: 
       <label className="w">Ліки та схема прийому <span className="hint">видно родичам</span><textarea name="medications" rows={4} defaultValue={p.medications} placeholder="Амлодипін 5 мг — 1 раз на день, вранці" /></label>
       <label className="w">План догляду <span className="hint">видно родичам</span><textarea name="carePlan" rows={4} defaultValue={p.carePlan} /></label>
       <label>Цільовий тиск <span className="hint">напр. до 140/90</span><input name="bpTarget" defaultValue={p.bpTarget} /></label>
+      <label>Плата на місяць, грн <span className="hint">узгоджена сума; без неї онлайн-оплата недоступна</span><input name="monthlyFee" type="number" min={0} step={50} defaultValue={p.monthlyFee ?? ""} /></label>
+      <label>Оплачено до <span className="hint">заповнюється автоматично після оплати; вручну — для готівки чи переказу</span><input name="paidUntil" type="date" defaultValue={p.paidUntil ? p.paidUntil.toLocaleDateString("en-CA", { timeZone: "Europe/Kyiv" }) : ""} /></label>
       <label className="w">Службова нотатка <span className="hint">родичам не видно</span><textarea name="internalNote" rows={2} defaultValue={p.internalNote} /></label>
       <div className="acts"><button className="btn blue">Зберегти</button></div>
     </form>
