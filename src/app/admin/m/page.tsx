@@ -4,10 +4,12 @@ import { getDb, schema as s } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { staffUnread } from "@/lib/chat";
 import { dayLong, time } from "@/lib/format";
+import MobileRoute from "@/components/admin/MobileRoute";
+import Flash from "@/components/admin/Flash";
 
 const kyivDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Europe/Kyiv" });
 
-export default async function MobileHome() {
+export default async function MobileHome({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const me = await requireUser(["admin", "doctor", "nurse"]);
   const db = await getDb();
   const conds = [ne(s.patients.status, "ended")];
@@ -26,6 +28,9 @@ export default async function MobileHome() {
   return (
     <>
       <h1>{dayLong(new Date())}</h1>
+      <Flash searchParams={searchParams} />
+      <MobileRoute me={me} />
+      <h2 className="allh">Усі пацієнти</h2>
       {rows.length === 0 && <p className="muted">Пацієнтів поки немає. Їх призначає адміністратор.</p>}
       <ul className="plist">
         {rows.map((p) => {

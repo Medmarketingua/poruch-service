@@ -20,6 +20,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     { href: "/admin", label: "Огляд" },
     ...(me.role !== "nurse" ? [{ href: "/admin/leads", label: "Заявки", badge: n }] : []),
     { href: "/admin/patients", label: me.role === "nurse" ? "Мої пацієнти" : "Пацієнти" },
+    ...(me.role !== "nurse" ? [{ href: "/admin/plan", label: "Планування" }] : []),
     { href: "/admin/messages", label: "Повідомлення", badge: unread },
     { href: "/admin/telegram", label: "Telegram" },
     { href: "/admin/m", label: "📱 Мобільна форма" },

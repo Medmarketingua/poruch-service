@@ -8,7 +8,8 @@ import { z } from "zod";
 import { getDb, schema as s } from "@/db";
 import { requireUser, type Session } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { kyivInputToDate } from "@/lib/format";
+import { isHHMM, kyivInputToDate } from "@/lib/format";
+import { completeTask } from "@/lib/planning";
 
 function fail(path: string, msg: string): never {
   redirect(`${path}${path.includes("?") ? "&" : "?"}error=${encodeURIComponent(msg)}`);
@@ -35,6 +36,11 @@ const PatientSchema = z.object({
   status: z.enum(["onboarding", "active", "paused", "ended"]),
   diagnoses: txt(), medications: txt(), carePlan: txt(), bpTarget: txt(50), internalNote: txt(),
   monthlyFee: optInt.refine((v) => v == null || (v >= 0 && v <= 1_000_000), "Невірна сума"),
+  lat: optNum.refine((v) => v == null || (v > 44 && v < 53), "Широта поза Україною"),
+  lng: optNum.refine((v) => v == null || (v > 22 && v < 41), "Довгота поза Україною"),
+  windowFrom: z.string().default("").refine((v) => v === "" || isHHMM(v), "Невірний час вікна"),
+  windowTo: z.string().default("").refine((v) => v === "" || isHHMM(v), "Невірний час вікна"),
+  visitMinutes: z.coerce.number().int().min(10, "Тривалість візиту від 10 хв").max(480).default(45),
   paidUntil: z.string().default("").transform((v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T21:59:59Z`) : null)),
 });
 
@@ -43,6 +49,8 @@ export async function savePatient(fd: FormData) {
   const id = String(fd.get("id") ?? "new");
   const p = PatientSchema.safeParse(Object.fromEntries(fd));
   if (!p.success) fail(`/admin/patients/${id}/edit`, p.error.issues[0].message);
+  if ((p.data.lat == null) !== (p.data.lng == null)) fail(`/admin/patients/${id}/edit`, "Вкажіть обидві координати або жодної");
+  if (p.data.windowFrom && p.data.windowTo && p.data.windowFrom >= p.data.windowTo) fail(`/admin/patients/${id}/edit`, "Вікно візиту: початок має бути раніше за кінець");
   const v = { ...p.data, updatedAt: new Date() };
   const db = await getDb();
   let pid = Number(id);
@@ -146,6 +154,7 @@ export async function saveVisit(fd: FormData) {
     const [r] = await db.insert(s.visits).values({ ...v, staffId: me.userId }).returning({ id: s.visits.id });
     vid = r.id;
     await audit(me.userId, "create", "visit", vid, { patientId, status: v.status });
+    await completeTask(me, patientId, { id: vid, startedAt: v.startedAt, endedAt: v.endedAt });
   } else {
     const [old] = await db.select({ patientId: s.visits.patientId }).from(s.visits).where(eq(s.visits.id, vid));
     if (!old || old.patientId !== patientId) redirect("/admin/patients");
@@ -162,6 +171,7 @@ const MobileVisitSchema = VisitSchema.extend({
   endedAt: z.coerce.date().optional(),
   nextVisitAt: z.string().default("").transform((v) => kyivInputToDate(v)),
   published: z.boolean().default(true),
+  taskId: z.coerce.number().int().optional().nullable(),
 });
 
 export type MobileVisitResult = { ok?: true; id?: number; error?: string };
@@ -174,8 +184,10 @@ export async function saveMobileVisit(data: Record<string, unknown>): Promise<Mo
   if (v.startedAt > v.endedAt || v.endedAt.getTime() - v.startedAt.getTime() > 24 * 3600_000) return { error: "Перевірте час початку візиту" };
   await assertPatientAccess(me, v.patientId);
   const db = await getDb();
-  const [r] = await db.insert(s.visits).values({ ...v, staffId: me.userId }).returning({ id: s.visits.id });
+  const { taskId, ...vals } = v;
+  const [r] = await db.insert(s.visits).values({ ...vals, staffId: me.userId }).returning({ id: s.visits.id });
   await audit(me.userId, "create", "visit", r.id, { patientId: v.patientId, status: v.status, via: "mobile" });
+  await completeTask(me, v.patientId, { id: r.id, startedAt: v.startedAt, endedAt: v.endedAt }, taskId);
   if (v.published) after(() => notifyVisitPublished(r.id));
   return { ok: true, id: r.id };
 }

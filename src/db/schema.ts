@@ -1,5 +1,5 @@
 import {
-  pgTable, serial, text, integer, boolean, timestamp, jsonb, pgEnum, index, real, primaryKey,
+  pgTable, serial, text, integer, boolean, timestamp, jsonb, pgEnum, index, real, primaryKey, uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const roleEnum = pgEnum("role", ["admin", "doctor", "nurse"]);
@@ -142,6 +142,13 @@ export const patients = pgTable("patients", {
   bpTarget: text("bp_target").notNull().default(""),
   /** Узгоджена щомісячна плата, грн (пакет має діапазон, точну суму фіксує адміністратор). */
   monthlyFee: integer("monthly_fee"),
+  /** Координати для карти й маршруту (ФТ-17). */
+  lat: real("lat"),
+  lng: real("lng"),
+  /** Зручне родині вікно візиту, напр. 10:00–13:00 (ФТ-16). */
+  windowFrom: text("window_from").notNull().default(""),
+  windowTo: text("window_to").notNull().default(""),
+  visitMinutes: integer("visit_minutes").notNull().default(45),
   /** До якої дати оплачено обслуговування. */
   paidUntil: timestamp("paid_until", { withTimezone: true }),
   internalNote: text("internal_note").notNull().default(""),
@@ -281,3 +288,46 @@ export const consents = pgTable("consents", {
 
 export type Consent = typeof consents.$inferSelect;
 export type AccessLevel = "visit" | "summary" | "full";
+
+/** Календар служби (ФТ-15): зміна, відпустка, лікарняний або вихідний на конкретний день. */
+export const shifts = pgTable("shifts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  day: text("day").notNull(), // YYYY-MM-DD, київський день
+  kind: text("kind", { enum: ["shift", "vacation", "sick", "off"] }).notNull().default("shift"),
+  from: text("from").notNull().default("09:00"),
+  to: text("to").notNull().default("17:00"),
+  car: boolean("car").notNull().default(false),
+  note: text("note").notNull().default(""),
+}, (t) => [uniqueIndex("shifts_user_day").on(t.userId, t.day)]);
+
+/** Завдання на візит (ФТ-12, 16, 19, 21). pool — нерозподілене; planned — у маршруті на день. */
+export const visitTasks = pgTable("visit_tasks", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  role: text("role", { enum: ["nurse", "doctor"] }).notNull().default("nurse"),
+  dueBy: text("due_by").notNull(), // YYYY-MM-DD: виконати до цієї дати
+  priority: text("priority", { enum: ["normal", "high", "urgent"] }).notNull().default("normal"),
+  minutes: integer("minutes").notNull().default(45),
+  windowFrom: text("window_from").notNull().default(""),
+  windowTo: text("window_to").notNull().default(""),
+  note: text("note").notNull().default(""),
+  source: text("source", { enum: ["plan", "manual"] }).notNull().default("manual"),
+  status: text("status", { enum: ["pool", "planned", "en_route", "on_site", "done", "missed", "cancelled"] }).notNull().default("pool"),
+  staffId: integer("staff_id").references(() => users.id, { onDelete: "set null" }),
+  day: text("day"), // YYYY-MM-DD, день у маршруті
+  seq: integer("seq").notNull().default(0),
+  plannedTime: text("planned_time"), // HH:MM, розрахунковий час прибуття
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  enRouteAt: timestamp("en_route_at", { withTimezone: true }),
+  arrivedAt: timestamp("arrived_at", { withTimezone: true }),
+  doneAt: timestamp("done_at", { withTimezone: true }),
+  reason: text("reason").notNull().default(""),
+  visitId: integer("visit_id").references(() => visits.id, { onDelete: "set null" }),
+  createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("visit_tasks_day_idx").on(t.day, t.staffId), index("visit_tasks_patient_idx").on(t.patientId, t.status)]);
+
+export type Shift = typeof shifts.$inferSelect;
+export type VisitTask = typeof visitTasks.$inferSelect;
