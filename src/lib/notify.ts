@@ -17,7 +17,7 @@ export async function notifyNewLead(id: number) {
 
 async function relativesOf(patientId: number) {
   const db = await getDb();
-  return db.select({ chatId: s.relatives.tgChatId }).from(s.patientRelatives)
+  return db.select({ chatId: s.relatives.tgChatId, level: s.patientRelatives.accessLevel }).from(s.patientRelatives)
     .innerJoin(s.relatives, eq(s.relatives.id, s.patientRelatives.relativeId))
     .where(and(eq(s.patientRelatives.patientId, patientId), eq(s.relatives.active, true), isNotNull(s.relatives.tgChatId)));
 }
@@ -34,12 +34,17 @@ export async function notifyVisitPublished(visitId: number) {
   const rels = await relativesOf(v.patientId);
   if (!rels.length) return;
   const base = await baseUrl();
-  const text = [
-    `Звіт про візит медсестри, ${dayLong(v.startedAt)}, ${time(v.startedAt)}`,
+  const when = `${dayLong(v.startedAt)}, ${time(v.startedAt)}`;
+  // Зміст сповіщення залежить від згоди пацієнта (ФТ-36): без неї — лише факт візиту.
+  const detailed = [
+    `Звіт про візит медсестри, ${when}`,
     STATUS[v.status],
     v.familyAction ? `Що потрібно від вас: ${v.familyAction}` : "Від вас нічого не потрібно.",
   ].join("\n");
-  for (const r of rels) await sendTg(r.chatId, text, base ? { url: `${base}/cabinet/visits/${v.id}`, label: "Повний звіт" } : undefined);
+  for (const r of rels) {
+    const text = r.level === "visit" ? `Медсестра провела візит: ${when}.` : detailed;
+    await sendTg(r.chatId, text, base ? { url: `${base}/cabinet/visits/${v.id}`, label: r.level === "visit" ? "Відкрити кабінет" : "Повний звіт" } : undefined);
+  }
 }
 
 /** Лікар прокоментував опублікований звіт → родичам. */
@@ -49,7 +54,7 @@ export async function notifyDoctorComment(visitId: number) {
   if (!v?.published || !v.doctorComment) return;
   const rels = await relativesOf(v.patientId);
   const base = await baseUrl();
-  for (const r of rels) await sendTg(r.chatId, `Лікар прокоментував звіт про візит (${dayLong(v.startedAt)}).`, base ? { url: `${base}/cabinet/visits/${v.id}`, label: "Прочитати" } : undefined);
+  for (const r of rels.filter((x) => x.level === "full")) await sendTg(r.chatId, `Лікар прокоментував звіт про візит (${dayLong(v.startedAt)}).`, base ? { url: `${base}/cabinet/visits/${v.id}`, label: "Прочитати" } : undefined);
 }
 
 const ROLE = { admin: "служби", doctor: "лікаря", nurse: "медсестри" } as const;

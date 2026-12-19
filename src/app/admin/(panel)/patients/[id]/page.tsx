@@ -6,6 +6,7 @@ import { getDb, schema as s } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { dateTime, dayLong, PATIENT_STATUSES, VISIT_STATUSES } from "@/lib/format";
 import Flash from "@/components/admin/Flash";
+import { ACCESS_LEVELS } from "@/lib/family-auth";
 import { assertPatientAccess, linkRelative, unlinkRelative, updateRelativeAccess } from "@/app/admin/care-actions";
 
 export default async function PatientCard({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -21,7 +22,7 @@ export default async function PatientCard({ params, searchParams }: { params: Pr
     .where(eq(s.patients.id, id));
   if (!row) notFound();
   const p = row.p;
-  const rels = await db.select({ r: s.relatives, relation: s.patientRelatives.relation }).from(s.patientRelatives)
+  const rels = await db.select({ r: s.relatives, relation: s.patientRelatives.relation, level: s.patientRelatives.accessLevel }).from(s.patientRelatives)
     .innerJoin(s.relatives, eq(s.relatives.id, s.patientRelatives.relativeId)).where(eq(s.patientRelatives.patientId, id));
   const visits = await db.select({ v: s.visits, who: s.users.name }).from(s.visits)
     .leftJoin(s.users, eq(s.users.id, s.visits.staffId)).where(eq(s.visits.patientId, id)).orderBy(desc(s.visits.startedAt)).limit(100);
@@ -35,6 +36,7 @@ export default async function PatientCard({ params, searchParams }: { params: Pr
         <h1>{p.fullName} <span className={`st ${p.status}`}>{PATIENT_STATUSES[p.status]}</span></h1>
         <div className="inline">
           <Link className="btn blue sm" href={`/admin/patients/${id}/visits/new`}>+ Звіт про візит</Link>
+          <Link className="btn ghost sm" href={`/admin/m/consent/${id}`}>Згоди</Link>
           <Link className="btn ghost sm" href={`/admin/patients/${id}/chat`}>Чат з родиною{unread ? ` (${unread})` : ""}</Link>
           {me.role !== "nurse" && <Link className="btn ghost sm" href={`/admin/patients/${id}/edit`}>Редагувати</Link>}
         </div>
@@ -80,12 +82,14 @@ export default async function PatientCard({ params, searchParams }: { params: Pr
         <div className="card">
           <h2 style={{ fontSize: 18 }}>Родичі з доступом до кабінету</h2>
           {rels.length === 0 && <p className="hint">Ще нікого. Додайте родича, щоб він бачив звіти в кабінеті.</p>}
+          <p className="hint">Що бачить родич, визначає згода пацієнта. Без згоди — лише факт і дату візиту. Оформити: кнопка «Згоди» вгорі.</p>
           {rels.length > 0 && <div className="wrap" style={{ marginBottom: 14 }}><table className="t"><tbody>
-            {rels.map(({ r, relation }) => (
+            {rels.map(({ r, relation, level }) => (
               <tr key={r.id} className={r.active ? "" : "off"}>
                 <td>{r.name}<div className="hint">{[relation, r.country].filter(Boolean).join(" · ")}</div></td>
                 <td>{r.email}<div className="hint">{r.phone}</div></td>
                 <td className="hint">{r.lastLoginAt ? `заходив ${dateTime(r.lastLoginAt)}` : "ще не заходив"}</td>
+                <td><Link href={`/admin/m/consent/${id}`}>{ACCESS_LEVELS[level]}</Link></td>
                 {isAdmin && <td>
                   <form action={updateRelativeAccess} className="inline"><input type="hidden" name="patientId" value={id} /><input type="hidden" name="relativeId" value={r.id} />
                     <input name="password" type="password" placeholder="новий пароль" autoComplete="new-password" minLength={10} /><button className="btn ghost sm" name="op" value="password">Змінити пароль</button>

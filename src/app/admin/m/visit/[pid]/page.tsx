@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb, schema as s } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { assertPatientAccess } from "@/app/admin/care-actions";
@@ -15,6 +15,8 @@ export default async function MobileVisitPage({ params }: { params: Promise<{ pi
   const [p] = await db.select().from(s.patients).where(eq(s.patients.id, pid));
   if (!p) notFound();
   const [last] = await db.select().from(s.visits).where(eq(s.visits.patientId, pid)).orderBy(desc(s.visits.startedAt)).limit(1);
+  const [{ consents }] = await db.select({ consents: sql<number>`count(*)::int` }).from(s.consents)
+    .where(and(eq(s.consents.patientId, pid), isNull(s.consents.revokedAt)));
   const tm = /(\d{2,3})\s*\/\s*(\d{2,3})/.exec(p.bpTarget);
   return (
     <>
@@ -22,6 +24,7 @@ export default async function MobileVisitPage({ params }: { params: Promise<{ pi
       <h1>{p.fullName}</h1>
       <div className="muted">{[p.address, p.area].filter(Boolean).join(", ")}</div>
       {p.phone && <a className="call" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}>📞 {p.phone}</a>}
+      <Link className="consent-link" href={`/admin/m/consent/${pid}`}>Згоди пацієнта{consents === 0 ? " — ще не оформлено" : ""}</Link>
       <details className="info">
         <summary>Ліки, план догляду, минулий візит</summary>
         {p.medications && <><h3>Ліки</h3><p className="pre">{p.medications}</p></>}
