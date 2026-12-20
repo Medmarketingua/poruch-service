@@ -87,3 +87,16 @@ export async function notifyPaymentReceived(patientId: number, amount: number, u
   const rels = await relativesOf(patientId);
   for (const r of rels) await sendTg(r.chatId, `Оплату ${amount} грн отримано. Обслуговування оплачено до ${dayLong(until)}. Дякуємо!`);
 }
+
+/** Маршрут опубліковано або змінено (ФТ-19) → медсестрі/лікарю. Без імен і адрес: подробиці в мобільній формі. */
+export async function notifyRoute(staffId: number, day: string, changed: boolean, count: number, first: string | null) {
+  const db = await getDb();
+  const [u] = await db.select({ chatId: s.users.tgChatId }).from(s.users).where(eq(s.users.id, staffId));
+  if (!u?.chatId) return;
+  const base = await baseUrl();
+  const d = new Intl.DateTimeFormat("uk-UA", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${day}T12:00:00Z`));
+  const text = changed
+    ? `Маршрут на ${d} змінено. Візитів: ${count}${first ? `, перший о ${first}` : ""}.`
+    : `Ваш маршрут на ${d}: візитів ${count}${first ? `, перший о ${first}` : ""}.`;
+  await sendTg(u.chatId, text, base ? { url: `${base}/admin/m`, label: "Відкрити маршрут" } : undefined);
+}

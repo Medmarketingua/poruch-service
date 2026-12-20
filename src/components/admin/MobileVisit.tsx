@@ -12,6 +12,7 @@ type Draft = {
 };
 type Props = {
   patientId: number;
+  taskId?: number | null;
   target: { sys: number; dia: number } | null;
   last: { bpSys: number | null; bpDia: number | null; pulse: number | null; weight: number | null } | null;
 };
@@ -49,7 +50,7 @@ function plusDays(days: number) {
   return `${k}T10:00`;
 }
 
-export default function MobileVisit({ patientId, target, last }: Props) {
+export default function MobileVisit({ patientId, taskId, target, last }: Props) {
   const key = `poruch:visit:${patientId}`;
   // Чернетка живе в телефоні: не пропаде, якщо зник зв'язок або закрилась вкладка.
   // Компонент рендериться лише в браузері (див. MobileVisitClient), тож localStorage доступний одразу.
@@ -74,7 +75,7 @@ export default function MobileVisit({ patientId, target, last }: Props) {
     try {
       const done = [...d.done, ...d.doneOther.split("\n").map((x) => x.trim()).filter(Boolean)].join("\n");
       const r = await saveMobileVisit({
-        patientId, startedAt: d.startedAt, status,
+        patientId, taskId: taskId ?? null, startedAt: d.startedAt, status,
         bpSys: d.bpSys, bpDia: d.bpDia, pulse: d.pulse, spo2: d.spo2, glucose: d.glucose, temperature: d.temperature, weight: d.weight,
         done, wellbeing: d.wellbeing, medsNote: d.medsNote, familyAction: d.familyAction, nextVisitAt: d.nextVisitAt, published: d.published,
       });

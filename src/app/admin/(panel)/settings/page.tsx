@@ -18,6 +18,7 @@ const FIELDS: { key: string; label: string; long?: boolean; hint?: string }[] = 
   { key: "hours_visits", label: "Години візитів" },
   { key: "hours_contact", label: "Години зв'язку" },
   { key: "areas", label: "Райони обслуговування", hint: "через кому" },
+  { key: "plan_base", label: "Точка виїзду для маршрутів", hint: "координати бази: широта, довгота (напр. 50.4053, 30.6386)" },
   { key: "prices_note", label: "Примітка під цінами", long: true, hint: "порожньо — не показувати" },
 ];
 

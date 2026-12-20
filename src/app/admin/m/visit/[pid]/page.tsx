@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { assertPatientAccess } from "@/app/admin/care-actions";
 import MobileVisit from "@/components/admin/MobileVisitClient";
 
-export default async function MobileVisitPage({ params }: { params: Promise<{ pid: string }> }) {
+export default async function MobileVisitPage({ params, searchParams }: { params: Promise<{ pid: string }>; searchParams: Promise<{ task?: string }> }) {
   const me = await requireUser(["admin", "doctor", "nurse"]);
   const pid = Number((await params).pid);
   if (!Number.isInteger(pid)) notFound();
@@ -17,6 +17,7 @@ export default async function MobileVisitPage({ params }: { params: Promise<{ pi
   const [last] = await db.select().from(s.visits).where(eq(s.visits.patientId, pid)).orderBy(desc(s.visits.startedAt)).limit(1);
   const [{ consents }] = await db.select({ consents: sql<number>`count(*)::int` }).from(s.consents)
     .where(and(eq(s.consents.patientId, pid), isNull(s.consents.revokedAt)));
+  const taskId = Number((await searchParams).task) || null;
   const tm = /(\d{2,3})\s*\/\s*(\d{2,3})/.exec(p.bpTarget);
   return (
     <>
@@ -35,7 +36,7 @@ export default async function MobileVisitPage({ params }: { params: Promise<{ pi
           last.glucose != null ? `цукор ${last.glucose}` : "",
         ].filter(Boolean).join(", ")}{last.familyAction ? `\nРодині: ${last.familyAction}` : ""}</p></>}
       </details>
-      <MobileVisit patientId={pid} target={tm ? { sys: +tm[1], dia: +tm[2] } : null}
+      <MobileVisit patientId={pid} taskId={taskId} target={tm ? { sys: +tm[1], dia: +tm[2] } : null}
         last={last ? { bpSys: last.bpSys, bpDia: last.bpDia, pulse: last.pulse, weight: last.weight } : null} />
     </>
   );

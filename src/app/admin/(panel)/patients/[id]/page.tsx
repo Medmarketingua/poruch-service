@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, schema as s } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { dateTime, dayLong, PATIENT_STATUSES, VISIT_STATUSES } from "@/lib/format";
+import { dateTime, dayLong, dayShort, PATIENT_STATUSES, VISIT_STATUSES } from "@/lib/format";
 import Flash from "@/components/admin/Flash";
 import { ACCESS_LEVELS } from "@/lib/family-auth";
 import { assertPatientAccess, linkRelative, unlinkRelative, updateRelativeAccess } from "@/app/admin/care-actions";
@@ -29,6 +29,9 @@ export default async function PatientCard({ params, searchParams }: { params: Pr
   const [{ unread }] = await db.select({ unread: sql<number>`count(*)::int` }).from(s.messages)
     .where(and(eq(s.messages.patientId, id), isNull(s.messages.staffId), isNull(s.messages.readByStaffAt)));
   const isAdmin = me.role === "admin";
+  const tasks = await db.select().from(s.visitTasks)
+    .where(and(eq(s.visitTasks.patientId, id), inArray(s.visitTasks.status, ["pool", "planned", "en_route", "on_site"])))
+    .orderBy(sql`coalesce(${s.visitTasks.day}, ${s.visitTasks.dueBy})`).limit(5);
   return (
     <>
       <Flash searchParams={searchParams} />
@@ -51,6 +54,8 @@ export default async function PatientCard({ params, searchParams }: { params: Pr
           <dt>Медсестра</dt><dd>{row.nurse ?? "не призначено"}</dd>
           <dt>Лікар</dt><dd>{row.doctor ?? "не призначено"}</dd>
           <dt>Цільовий тиск</dt><dd>{p.bpTarget || "—"}</dd>
+          <dt>Вікно візиту</dt><dd>{p.windowFrom ? `${p.windowFrom}–${p.windowTo}` : "будь-коли"} · {p.visitMinutes} хв{p.lat == null && <span className="warn-t"> · немає точки на карті</span>}</dd>
+          <dt>Найближчі візити</dt><dd>{tasks.length ? tasks.map((t) => `${t.day ? `${dayShort(t.day)}${t.plannedTime ? ` ${t.plannedTime}` : ""}` : `до ${dayShort(t.dueBy)} (у пулі)`} — ${t.role === "doctor" ? "лікар" : "медсестра"}`).join("\n") : "не заплановано"}{me.role !== "nurse" && <> · <Link href="/admin/plan">планування</Link></>}</dd>
         </dl></div>
         <div className="card"><dl className="kv">
           <dt>Діагнози</dt><dd>{p.diagnoses || "—"}</dd>

@@ -59,3 +59,40 @@ export function dayLong(d: Date) {
 
 export const PATIENT_STATUSES = { onboarding: "Підключення", active: "Обслуговується", paused: "Пауза", ended: "Завершено" } as const;
 export const VISIT_STATUSES = { ok: "Стабільно", attention: "Потрібна увага", alert: "Тривога" } as const;
+
+/* ---------- Дні для планування (рядок YYYY-MM-DD, київський час) ---------- */
+
+export const kyivDay = (d: Date = new Date()) => d.toLocaleDateString("en-CA", { timeZone: TZ });
+
+export function addDays(day: string, n: number) {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+export function daysBetween(a: string, b: string) {
+  return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400_000);
+}
+
+export function dayShort(day: string) {
+  return new Intl.DateTimeFormat("uk-UA", { timeZone: "UTC", weekday: "short", day: "numeric", month: "2-digit" }).format(new Date(`${day}T12:00:00Z`));
+}
+
+export function dayTitle(day: string) {
+  return new Intl.DateTimeFormat("uk-UA", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${day}T12:00:00Z`));
+}
+
+export const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+export const isHHMM = (v: unknown): v is string => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+
+export const TASK_STATUSES = {
+  pool: "У пулі", planned: "Заплановано", en_route: "У дорозі", on_site: "На місці",
+  done: "Завершено", missed: "Не відбувся", cancelled: "Скасовано",
+} as const;
+export type TaskStatus = keyof typeof TASK_STATUSES;
+export const PRIORITIES = { urgent: "Терміново", high: "Високий", normal: "Звичайний" } as const;
+export const SHIFT_KINDS = { shift: "Зміна", vacation: "Відпустка", sick: "Лікарняний", off: "Вихідний" } as const;
+export const MISSED_REASONS = [
+  "Пацієнта немає вдома", "Родина скасувала", "Госпіталізація", "Повітряна тривога",
+  "Поломка авто / транспорт", "Захворіла медсестра", "Інше",
+];
