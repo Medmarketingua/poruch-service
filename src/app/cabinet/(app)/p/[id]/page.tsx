@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, schema as s } from "@/db";
-import { canSeePatient, requireRelative } from "@/lib/family-auth";
+import { accessLevel, ACCESS_LEVELS, requireRelative } from "@/lib/family-auth";
+import { audit } from "@/lib/audit";
 import { dateTime, dayLong, time, VISIT_STATUSES } from "@/lib/format";
 import BpChart from "@/components/BpChart";
 import { familyUnread } from "@/lib/chat";
@@ -17,7 +18,11 @@ function diff(cur?: number | null, prev?: number | null, unit = "") {
 export default async function PatientOverview({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireRelative();
   const id = Number((await params).id);
-  if (!Number.isInteger(id) || !(await canSeePatient(me.relativeId, id))) notFound();
+  const level = Number.isInteger(id) ? await accessLevel(me.relativeId, id) : null;
+  if (!level) notFound();
+  const health = level !== "visit"; // самопочуття й показники
+  const full = level === "full"; // діагнози, ліки, призначення
+  await audit(null, "view", "patient", id, { relativeId: me.relativeId, level });
   const db = await getDb();
   const nurse = alias(s.users, "nurse"), doctor = alias(s.users, "doctor");
   const [row] = await db.select({ p: s.patients, pkg: s.packages.name, nurse: nurse.name, doctor: doctor.name })
@@ -44,18 +49,27 @@ export default async function PatientOverview({ params }: { params: Promise<{ id
         Оплата{p.paidUntil && p.paidUntil > new Date() ? <span className="ok">оплачено до {dayLong(p.paidUntil)}</span> : p.monthlyFee ? <span className="badge">потрібна оплата</span> : null}
       </Link>
 
-      {last ? (
+      {level !== "full" && (
+        <div className="box consent-note">
+          <b>Ваш доступ: {ACCESS_LEVELS[level].toLowerCase()}.</b> Так вирішив пацієнт у згоді на передачу відомостей про здоров&apos;я.
+          Щоб бачити більше, пацієнт може оформити нову згоду з медсестрою під час візиту.
+        </div>
+      )}
+
+      {last ? (health ? (
         <div className={`banner ${last.status}`}>
           <b>{VISIT_STATUSES[last.status]}</b>
           <span>Останній візит: {dayLong(last.startedAt)}, {time(last.startedAt)}{last.endedAt ? `–${time(last.endedAt)}` : ""}</span>
           <span><b style={{ fontSize: 16 }}>Що потрібно від вас:</b> {last.familyAction || "нічого, усе під контролем."}</span>
-          <Link href={`/cabinet/visits/${last.id}`} style={{ fontWeight: 700 }}>Відкрити повний звіт →</Link>
+          <Link href={`/cabinet/visits/${last.id}`} style={{ fontWeight: 700 }}>Відкрити звіт →</Link>
         </div>
       ) : (
-        <div className="box">Звітів ще немає. Перший з&apos;явиться одразу після першого візиту.</div>
+        <div className="box"><h2>Останній візит</h2><p style={{ margin: 0, fontSize: 18 }}>{dayLong(last.startedAt)}, {time(last.startedAt)}{last.endedAt ? `–${time(last.endedAt)}` : ""}</p></div>
+      )) : (
+        <div className="box">Візитів ще не було. Інформація з&apos;явиться одразу після першого візиту.</div>
       )}
 
-      {last && (
+      {last && health && (
         <div className="box">
           <h2>Показники на останньому візиті</h2>
           <div className="vitals">
@@ -77,23 +91,23 @@ export default async function PatientOverview({ params }: { params: Promise<{ id
         </div></div>
       </div>
 
-      <div className="box"><h2>Тиск за останні візити</h2><BpChart points={bp} target={target} /></div>
+      {health && <div className="box"><h2>Тиск за останні візити</h2><BpChart points={bp} target={target} /></div>}
 
       <div className="box">
-        <h2>Усі звіти</h2>
+        <h2>{health ? "Усі звіти" : "Усі візити"}</h2>
         {visits.length === 0 ? <p className="note">Поки порожньо.</p> : (
           <ul className="vlist">{visits.map((v) => (
             <li key={v.id}><Link href={`/cabinet/visits/${v.id}`}>
-              <span><span className={`dot ${v.status}`} />{dateTime(v.startedAt)}</span>
-              <span className="meta">{v.bpSys && v.bpDia ? `${v.bpSys}/${v.bpDia}` : VISIT_STATUSES[v.status]}</span>
+              <span>{health && <span className={`dot ${v.status}`} />}{dateTime(v.startedAt)}</span>
+              <span className="meta">{!health ? "візит відбувся" : v.bpSys && v.bpDia ? `${v.bpSys}/${v.bpDia}` : VISIT_STATUSES[v.status]}</span>
             </Link></li>))}</ul>
         )}
       </div>
 
-      <div className="two">
+      {full && <div className="two">
         <div className="box"><h2>Ліки</h2><p className="pre">{p.medications || "Схему прийому лікар додасть після першого огляду."}</p></div>
         <div className="box"><h2>План догляду</h2><p className="pre">{p.carePlan || "План складає лікар після первинного огляду."}</p></div>
-      </div>
+      </div>}
       <div className="e103">При загрозі життю телефонуйте 103. Ми не замінюємо швидку допомогу.</div>
     </>
   );

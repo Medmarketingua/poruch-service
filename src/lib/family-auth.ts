@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { SignJWT, jwtVerify } from "jose";
 import { getDb, schema as s } from "@/db";
+import type { AccessLevel } from "@/db/schema";
 import { secret } from "./auth";
 
 export const FAMILY_COOKIE = "poruch_family";
@@ -61,3 +62,17 @@ export async function canSeePatient(relativeId: number, patientId: number) {
     .where(and(eq(s.patientRelatives.relativeId, relativeId), eq(s.patientRelatives.patientId, patientId)));
   return !!r;
 }
+
+/** Рівень доступу родича до пацієнта за згодою (null — немає доступу взагалі). */
+export async function accessLevel(relativeId: number, patientId: number): Promise<AccessLevel | null> {
+  const db = await getDb();
+  const [r] = await db.select({ level: s.patientRelatives.accessLevel }).from(s.patientRelatives)
+    .where(and(eq(s.patientRelatives.relativeId, relativeId), eq(s.patientRelatives.patientId, patientId)));
+  return r?.level ?? null;
+}
+
+export const ACCESS_LEVELS: Record<AccessLevel, string> = {
+  visit: "Лише факт і дата візиту",
+  summary: "Самопочуття й показники",
+  full: "Повний звіт (діагнози, ліки, призначення)",
+};

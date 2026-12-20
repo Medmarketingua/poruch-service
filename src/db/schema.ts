@@ -170,6 +170,12 @@ export const patientRelatives = pgTable("patient_relatives", {
   patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
   relativeId: integer("relative_id").notNull().references(() => relatives.id, { onDelete: "cascade" }),
   relation: text("relation").notNull().default(""),
+  /**
+   * Рівень доступу за згодою пацієнта (ФТ-36): visit — лише факт і дата візиту;
+   * summary — самопочуття й показники; full — повний звіт із діагнозами й призначеннями.
+   * Без згоди — visit.
+   */
+  accessLevel: text("access_level", { enum: ["visit", "summary", "full"] }).notNull().default("visit"),
 }, (t) => [primaryKey({ columns: [t.patientId, t.relativeId] })]);
 
 /** Візит медсестри / лікаря зі звітом для родини. */
@@ -251,3 +257,27 @@ export const payments = pgTable("payments", {
 
 export type Order = typeof orders.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
+
+/** Згоди пацієнта (ФТ-08, ФТ-36). Відкликана згода лишається в історії з датою відкликання. */
+export const consents = pgTable("consents", {
+  id: serial("id").primaryKey(),
+  patientId: integer("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  /** pd — обробка персональних даних; intervention — інформована згода на втручання; proxy — довірена особа; family — доступ родича */
+  kind: text("kind", { enum: ["pd", "intervention", "proxy", "family"] }).notNull(),
+  relativeId: integer("relative_id").references(() => relatives.id, { onDelete: "set null" }),
+  level: text("level", { enum: ["visit", "summary", "full"] }),
+  /** Хто дав згоду: пацієнт або законний представник (для недієздатного пацієнта). */
+  givenBy: text("given_by", { enum: ["patient", "legal_rep"] }).notNull().default("patient"),
+  repName: text("rep_name").notNull().default(""),
+  /** signature — підпис на екрані; paper — паперовий бланк (скан у справі). */
+  method: text("method", { enum: ["signature", "paper"] }).notNull(),
+  signature: text("signature"),
+  note: text("note").notNull().default(""),
+  givenAt: timestamp("given_at", { withTimezone: true }).notNull().defaultNow(),
+  recordedBy: integer("recorded_by").references(() => users.id, { onDelete: "set null" }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  revokedBy: integer("revoked_by").references(() => users.id, { onDelete: "set null" }),
+}, (t) => [index("consents_patient_idx").on(t.patientId)]);
+
+export type Consent = typeof consents.$inferSelect;
+export type AccessLevel = "visit" | "summary" | "full";
